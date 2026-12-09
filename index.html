@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark only">
+<link rel="icon" href="data:,">
+<title>Muse Charm Coin Flip</title>
+<style>
+:root{ color-scheme: dark only; --ink:#f2f0e9; --dim:#a8a49a; --panel:#17181c; --panel2:#1f2126; --line:#2e3038; --accent:#ffd166; }
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;font-family:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);}
+#wrap{position:fixed;inset:0;background:#000;}
+#stage{position:absolute;left:50%;top:50%;width:480px;height:480px;margin-left:-240px;margin-top:-240px;overflow:hidden;background:#0b0c0f;border-radius:144px;clip-path:inset(0 round 144px);transform-origin:center center;}
+.view{position:absolute;inset:0;display:none;flex-direction:column;background:radial-gradient(120% 90% at 50% 0%,#1b1e26 0%,#0b0c0f 62%);}
+.view.on{display:flex;}
+/* ---------- shared chrome (same style as the other Charm games) ---------- */
+.topbar{position:absolute;top:52px;left:48px;right:48px;height:48px;display:flex;align-items:center;justify-content:space-between;z-index:30;pointer-events:none;}
+.quit{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;height:48px;padding:0 18px 0 14px;border-radius:999px;border:1px solid var(--line);background:rgba(23,24,28,.92);color:var(--ink);font-size:16px;font-weight:700;cursor:pointer;min-width:48px;}
+.quit:active{transform:scale(.96);}
+.gtitle{font-size:17px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);text-align:center;flex:1;padding:0 8px;white-space:nowrap;overflow:hidden;}
+.scorepill{pointer-events:none;min-width:74px;text-align:right;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--dim);}
+.sensorBtn{position:absolute;left:50%;transform:translateX(-50%);top:108px;z-index:40;height:52px;padding:0 22px;border-radius:999px;border:2px solid #ffd166;background:#2a2113;color:#ffd166;font-size:16px;font-weight:800;cursor:pointer;display:none;align-items:center;gap:8px;box-shadow:0 6px 24px rgba(0,0,0,.5);white-space:nowrap;}
+.sensorBtn.show{display:inline-flex;}
+.sensorBtn:active{transform:translateX(-50%) scale(.96);}
+.bigbtn{height:56px;padding:0 26px;border-radius:999px;border:none;background:var(--accent);color:#191204;font-size:18px;font-weight:800;cursor:pointer;min-width:48px;}
+.bigbtn:active{transform:scale(.96);}
+.bigbtn[disabled]{opacity:.55;cursor:default;}
+.ghostbtn{height:52px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:16px;font-weight:700;cursor:pointer;min-width:48px;}
+.ghostbtn:active{transform:scale(.96);}
+.hint{font-size:14px;color:var(--dim);text-align:center;line-height:1.35;}
+.gameBody{position:absolute;inset:0;padding:112px 48px 28px;display:flex;flex-direction:column;align-items:center;}
+.overlayMsg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(4,5,8,.78);z-index:50;border-radius:144px;text-align:center;padding:0 60px;}
+.overlayMsg.show{display:flex;}
+.overlayMsg h2{margin:0;font-size:32px;font-weight:900;}
+.overlayMsg p{margin:0;color:var(--dim);font-size:16px;line-height:1.45;}
+.footNote{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:12px;color:#55565e;pointer-events:none;z-index:2;}
+/* ---------- pick a coin ---------- */
+.pickHead{font-size:24px;font-weight:900;margin:0;text-align:center;}
+.pickSub{font-size:14px;color:var(--dim);margin:3px 0 0;text-align:center;}
+#coinGrid{display:grid;grid-template-columns:repeat(4,86px);gap:8px 10px;margin-top:10px;justify-content:center;}
+.tile{width:86px;height:96px;border-radius:20px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;padding:8px 3px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--ink);min-height:48px;overflow:hidden;}
+.tile:active{transform:scale(.95);}
+.tile.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset;}
+.tile .tname{font-size:12.5px;font-weight:800;line-height:1.1;text-align:center;white-space:nowrap;}
+.tile .tden{font-size:10.5px;color:var(--dim);font-weight:700;line-height:1.1;white-space:nowrap;}
+.minicoin{width:44px;height:44px;border-radius:50%;position:relative;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:inset -6px -8px 14px rgba(0,0,0,.35),inset 5px 6px 10px rgba(255,255,255,.45),0 4px 10px rgba(0,0,0,.45);border:2px solid rgba(0,0,0,.22);}
+.minicoin::after{content:"";position:absolute;inset:3px;border-radius:50%;border:1.5px solid rgba(0,0,0,.16);}
+.minicoin .md{font-weight:900;font-size:14px;position:relative;z-index:2;}
+.minicoin .bi{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;z-index:1;box-shadow:inset -3px -4px 8px rgba(0,0,0,.3),inset 3px 3px 6px rgba(255,255,255,.4);}
+/* ---------- flip stage ---------- */
+#coinStage{position:relative;width:384px;height:166px;display:flex;align-items:center;justify-content:center;perspective:950px;}
+/* while the tap-to-wake button floats, keep pick-screen text clear of it */
+#view-pick .gameBody{padding-top:126px;}
+#view-pick .sensorBtn.show ~ .gameBody{padding-top:166px;}
+#coinShadow{position:absolute;left:50%;bottom:2px;width:170px;height:26px;margin-left:-85px;border-radius:50%;background:radial-gradient(50% 50% at 50% 50%,rgba(0,0,0,.6),rgba(0,0,0,0) 70%);}
+#coinJump{position:relative;will-change:transform;}
+.coin3d{position:relative;transform-style:preserve-3d;will-change:transform;}
+.cface{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;border:2px solid rgba(0,0,0,.28);box-shadow:inset -12px -16px 28px rgba(0,0,0,.35),inset 10px 12px 22px rgba(255,255,255,.5);}
+.cface::after{content:"";position:absolute;inset:6.5%;border-radius:50%;border:1.5px solid rgba(0,0,0,.18);pointer-events:none;}
+.cface.back{transform:rotateX(180deg);}
+.cface .biInner{position:absolute;left:50%;top:50%;width:65%;height:65%;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset -8px -10px 18px rgba(0,0,0,.3),inset 6px 8px 14px rgba(255,255,255,.45);border:1.5px solid rgba(0,0,0,.2);}
+.cface svg.emb{width:46%;height:46%;position:relative;z-index:2;filter:drop-shadow(0 1px 0 rgba(255,255,255,.35));}
+.cface .fTop{position:relative;z-index:2;font-size:10.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;opacity:.85;margin-bottom:1px;text-align:center;padding:0 14px;line-height:1.15;}
+.cface .fDen{position:relative;z-index:2;font-size:25px;font-weight:900;line-height:1;margin-top:2px;}
+.cface .fSide{position:relative;z-index:2;font-size:9.5px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;opacity:.75;margin-top:2px;}
+#resultWord{font-size:36px;font-weight:900;line-height:1;margin-top:0;letter-spacing:.02em;min-height:37px;text-align:center;}
+#resultWord.heads{color:var(--accent);}
+#resultWord.tails{color:#7dd3fc;}
+#resultSub{font-size:15px;color:var(--dim);margin-top:3px;text-align:center;min-height:19px;}
+#tallyRow{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:15.5px;font-weight:800;font-variant-numeric:tabular-nums;}
+#tallyRow .dotsep{color:#55565e;font-weight:400;}
+#resetTally{height:48px;padding:0 6px;border:none;background:none;color:var(--dim);font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-width:48px;}
+#dotsRow{display:flex;gap:5px;margin-top:5px;min-height:14px;align-items:center;justify-content:center;}
+.rdot{width:14px;height:14px;border-radius:50%;font-size:8.5px;font-weight:900;display:flex;align-items:center;justify-content:center;color:#191204;background:var(--accent);}
+.rdot.t{background:#7dd3fc;}
+.flipRow{display:flex;gap:10px;margin-top:10px;width:384px;}
+#flipBtn{flex:1;height:60px;font-size:20px;border-radius:999px;}
+</style>
+</head>
+<body>
+<div id="wrap">
+<div id="stage">
+
+  <!-- ============ PICK A COIN ============ -->
+  <section class="view on" id="view-pick">
+    <div class="topbar"><button class="quit" data-quit type="button">&#8249; Games</button><div class="gtitle">Coin Flip</div><div class="scorepill"></div></div>
+    <button class="sensorBtn" id="sensorBtnPick" type="button">&#9654; Start Sensors &mdash; tap to wake</button>
+    <div class="gameBody">
+      <h1 class="pickHead">Pick a coin</h1>
+      <p class="pickSub">US &amp; Canadian coins &middot; then shake to flip it</p>
+      <div id="coinGrid" role="listbox" aria-label="Choose a coin"></div>
+    </div>
+  </section>
+
+  <!-- ============ FLIP ============ -->
+  <section class="view" id="view-flip">
+    <div class="topbar"><button class="quit" data-quit type="button">&#8249; Games</button><div class="gtitle" id="flipTitle">Coin Flip</div><div class="scorepill" id="flipCount"></div></div>
+    <button class="sensorBtn" id="sensorBtnFlip" type="button">&#9654; Start Sensors &mdash; tap to wake</button>
+    <div class="gameBody" style="padding-top:102px;">
+      <div id="coinStage">
+        <div id="coinShadow"></div>
+        <div id="coinJump"><div class="coin3d" id="coin3d"></div></div>
+      </div>
+      <div id="resultWord">Ready?</div>
+      <div id="resultSub">Shake the Charm or tap Flip</div>
+      <div id="tallyRow"><span>Heads <span id="tHeads">0</span></span><span class="dotsep">&middot;</span><span>Tails <span id="tTails">0</span></span><span class="dotsep">&middot;</span><button id="resetTally" type="button">Reset tally</button></div>
+      <div id="dotsRow" aria-hidden="true"></div>
+      <div class="flipRow">
+        <button class="ghostbtn" id="changeBtn" type="button" style="height:60px;">&#8646; Coins</button>
+        <button class="bigbtn" id="flipBtn" type="button">Tap to Flip</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ QUIT ============ -->
+  <div class="overlayMsg" id="quitOver">
+    <h2>Leave Coin Flip?</h2>
+    <p id="quitMsg">Head back to the Games launcher.</p>
+    <button class="bigbtn" id="quitYes" type="button">Quit to Games</button>
+    <button class="ghostbtn" id="quitNo" type="button">Keep Flipping</button>
+  </div>
+
+</div>
+</div>
+<script>
+"use strict";
+/* ================= stage fit ================= */
+var stage = document.getElementById('stage');
+function fit(){ var s = Math.min(innerWidth, innerHeight) / 480; stage.style.transform = 'scale(' + s + ')'; }
+addEventListener('resize', fit); fit();
+function $(id){ return document.getElementById(id); }
+function buzz(p){ try{ if(navigator.vibrate) navigator.vibrate(p); }catch(e){} }
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+
+/* ================= audio (master 45%) ================= */
+var AC = null, masterGain = null, MASTER = 0.45;
+function audio(){
+  if(!AC){
+    try{
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = AC.createGain(); masterGain.gain.value = MASTER; masterGain.connect(AC.destination);
+    }catch(e){ AC = null; }
+  }
+  if(AC && AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(freq, dur, type, vol, slideTo){
+  if(!audio()) return;
+  var t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+  g.gain.setValueAtTime(vol || 0.5, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(masterGain); o.start(t); o.stop(t + dur + 0.02);
+}
+function noiseBurst(dur, vol, freq){
+  if(!audio()) return;
+  var len = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+  for(var i=0;i<len;i++) d[i] = Math.random()*2-1;
+  var src = AC.createBufferSource(); src.buffer = buf;
+  var f = AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value = freq || 1600; f.Q.value = 1.1;
+  var g = AC.createGain(); g.gain.value = vol || 0.4;
+  src.connect(f); f.connect(g); g.connect(masterGain); src.start();
+}
+function clink(base){
+  tone(base || 2100, 0.07, 'triangle', 0.32);
+  tone((base || 2100) * 1.34, 0.05, 'sine', 0.20);
+}
+
+/* ================= coin catalogue ================= */
+/* Bust portraits share a base silhouette; each coin gets its own marker
+   (hat, queue, glasses, crown, bun) and a fully distinct reverse. */
+function bust(extra){ return '<svg class="emb" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><circle cx="24" cy="17" r="9"/><path d="M7 43c1.6-9 8.4-14 17-14s15.4 5 17 14z"/>' + (extra || '') + '</svg>'; }
+var SVG = {
+  lincoln: bust('<rect x="13" y="5.5" width="22" height="3.6" rx="1.6"/><rect x="18.5" y="-1" width="11" height="7" rx="1"/><path d="M29 24c2.4 1 3.8 3 3.8 5.6 0 2.2-1.4 3.8-3.4 4.4-1.8-1-2.8-2.6-2.8-4.8 0-2 .8-3.8 2.4-5.2z" opacity=".92"/>'),
+  jefferson: bust('<circle cx="33.5" cy="21" r="3.4"/><rect x="29" y="27" width="9" height="3" rx="1.5" transform="rotate(24 33 28)"/>'),
+  roosevelt: bust('<g fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="20" cy="17" r="3.4"/><circle cx="28.5" cy="17" r="3.4"/><path d="M23.4 17h1.7"/></g>'),
+  washington: bust('<circle cx="33.5" cy="20" r="3.6"/><path d="M31 25l6 2.4-5.4 2.8z"/>'),
+  kennedy: bust('<path d="M15.5 14.5c2-5.4 7-8 12-7.2 3.8.6 6.4 3 7.4 6.4-3.4-2.2-7.4-3-11.4-2.2-3 .6-5.6 1.6-8 3z"/>'),
+  sacagawea: bust('<circle cx="15" cy="10" r="3.6"/><circle cx="36.5" cy="31" r="5.4"/><circle cx="36.5" cy="27.6" r="2.2"/>'),
+  monarchCrown: bust('<path d="M16 8.5l2.8-4.8 3.4 3.4 3-4.4 3 4.4 3.4-3.4 2.8 4.8z"/>'),
+  monarchDiadem: bust('<path d="M15.5 10.5c2.6-2.4 5.4-3.6 8.5-3.6s5.9 1.2 8.5 3.6l-1.4 2.6c-2.2-1.8-4.6-2.7-7.1-2.7s-4.9.9-7.1 2.7z"/><circle cx="24" cy="5.4" r="1.7"/>'),
+  memorial: '<svg class="emb" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><rect x="6" y="13" width="36" height="3.6" rx="1"/><rect x="9" y="19" width="3.6" height="12"/><rect x="16.5" y="19" width="3.6" height="12"/><rect x="24" y="19" width="3.6" height="12"/><rect x="31.5" y="19" width="3.6" height="12"/><rect x="39" y="19" width="3" height="12"/><rect x="5" y="33" width="38" height="3.4" rx="1"/><rect x="8" y="38.5" width="32" height="2.6" rx="1"/></svg>',
+  monticello: '<svg class="emb" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M13 21a11 9.5 0 0 1 22 0z"/><rect x="22.6" y="8.6" width="2.8" height="4"/><circle cx="24" cy="7" r="1.7"/><rect x="9" y="21" width="30" height="3"/><rect x="12" y="26" width="3" height="9"/><rect x="19" y="26" width="3" height="9"/><rect x="26" y="26" width="3" height="9"/><rect x="33" y="26" width="3" height="9"/><rect x="8" y="37" width="32" height="3" rx="1"/></svg>',
+  torch: '<svg class="emb" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M24 3c3.2 4.4 5.4 7.2 5.4 10.8a5.4 5.4 0 1 1-10.8 0C18.6 10.2 20.8 7.4 24 3z"/><rect x="20.5" y="21" width="7" height="3" rx="1.4"/><rect x="22.4" y="24" width="3.2" height="12" rx="1.4"/><path d="M14 27c-3.4-1.2-5.6-3.8-6.4-7.6 3.8.6 6.6 2.6 8.2 5.8zM34 27c3.4-1.2 5.6-3.8 6.4-7.6-3.8.6-6.6 2.6-8.2 5.8z"/><rect x="10" y="39" width="28" height="2.6" rx="1.2"/></svg>',
+  eagle: '<svg class="emb" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><circle cx="24" cy="13.5" r="4"/><path d="M24 18c-5.4-5.8-11.8-9-19.4-9.8 1.8 6 5 10.6 9.4 13.8-3.6-.4-6.8.4-9.4 2.4 5.8 1.6 11 .8 15.4-2.2V38h8V22.2c4.4 3 9.6 3.8 15.4 2.2-2.6-2-5.8-2.8-9.4-2.4 4.4-3.2 7.6-7.8 9.4-13.8C35.8 9 29.4 12.2 24 18z"/></svg>',
+  eagleShield: '<svg class="emb" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><circle cx="24" cy="11" r="3.4"/><path d="M24 15C19 9.8 12.8 7 5.6 6.6c1.4 5 4 8.8 7.8 11.4-3-.2-5.6.6-7.8 2.4 4.8 1.2 9.2.6 12.8-1.8V24h11.2v-5.4c3.6 2.4 8 3 12.8 1.8-2.2-1.8-4.8-2.6-7.8-2.4 3.8-2.6 6.4-6.4 7.8-11.4C35.2 7 29 9.8 24 15z"/><path d="M17.5 25h13l-1 10.4c-.2 2-1.4 3.8-3.2 4.8l-2.3 1.3-2.3-1.3c-1.8-1-3-2.8-3.2-4.8z" opacity=".92"/><rect x="21" y="27" width="2" height="11" fill="#000" opacity=".18"/><rect x="25" y="27" width="2" height="11" fill="#000" opacity=".18"/></svg>',
+  soaringEagle: '<svg class="emb" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><circle cx="38" cy="9" r="4.4"/><path d="M27 15c-7-2.4-14.4-2-21.6.8 4.8 2.4 8.6 5.6 11.2 9.6C13 25 9 27 6 30.4c6.8 1.4 13.4.2 19.4-3.6 1.8 2 4.2 3.2 7 3.6-1.2-2-1.8-4.2-1.8-6.6 3-1.6 5.2-4 6.6-7.2-3.4 1.4-6.8 1-10.2-1.6z"/><path d="M14 37l7-2.4M20 41l7-2.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>',
+  loon: '<svg class="emb" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M5 30.5c7.6 3.8 17.4 4.4 26.4 1.6 3.4-1 6.2-3 8-5.8l5.6-1.4-5.8-1.8c-.8-2.6-2.6-4.8-5.2-6l1-5.6c.2-1.4-1.6-2.2-2.6-1.2l-4.8 5c-1.4 1.4-3.4 2.2-5.4 2.2H14c-3.4 0-6.6 1.4-9 3.8-1 1-.6 8 .6 9.6z"/><circle cx="33.4" cy="15.4" r="1.3" fill="#000" opacity=".35"/><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 37.5h13M22 37.5h9M34 37.5h8M12 42h11M27 42h10"/></g><g fill="#fff" opacity=".5"><circle cx="14" cy="24" r="1.4"/><circle cx="19" cy="22.4" r="1.4"/><circle cx="24" cy="24" r="1.4"/><circle cx="16.5" cy="27.4" r="1.4"/><circle cx="21.5" cy="27.4" r="1.4"/></g></svg>',
+  polarBear: '<svg class="emb" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><circle cx="12.4" cy="13.4" r="2.4"/><path d="M40.6 12.6c-1.8-2-4.8-2.6-7.4-1.6-3.4-2.4-8-3-12.4-1.8-2.4-1.2-5.4-.8-7.6.8L6 14.6c-1.2.8-2 2-2.2 3.4l-.4 3c-.2 1.2.8 2.2 2 2.2h3.4l1.2 10.6c.2 1 1 1.8 2 1.8h2.4c1 0 1.8-.8 2-1.8l.8-7.4h13.6l.8 7.4c.2 1 1 1.8 2 1.8h2.4c1 0 1.8-.8 2-1.8l1.4-11.4c1.8-.8 3-2.6 3-4.8v-2c0-1.2-.4-2.2-1.2-3z"/><circle cx="9.6" cy="15.6" r="1.2" fill="#000" opacity=".35"/><rect x="4" y="39.5" width="40" height="3" rx="1.5" opacity=".85"/></svg>'
+};
+var SILVER = { c1:'#f2f3f7', c2:'#c3c7d1', c3:'#8f95a3', ink:'#262a33' };
+var COINS = [
+  { id:'penny', name:'Penny', denom:'1\u00A2', full:'One Cent', size:158, c1:'#eda668', c2:'#bd7136', c3:'#7e451c', ink:'#381c07', top:'United States', headCap:'Lincoln', tailCap:'Lincoln Memorial', head:SVG.lincoln, tail:SVG.memorial },
+  { id:'nickel', name:'Nickel', denom:'5\u00A2', full:'Five Cents', size:168, c1:SILVER.c1, c2:SILVER.c2, c3:SILVER.c3, ink:SILVER.ink, top:'United States', headCap:'Jefferson', tailCap:'Monticello', head:SVG.jefferson, tail:SVG.monticello },
+  { id:'dime', name:'Dime', denom:'10\u00A2', full:'Ten Cents', size:146, c1:'#f6f7fa', c2:'#ccd0da', c3:'#979daa', ink:'#262a33', top:'United States', headCap:'Roosevelt', tailCap:'Torch of Liberty', head:SVG.roosevelt, tail:SVG.torch },
+  { id:'quarter', name:'Quarter', denom:'25\u00A2', full:'Quarter Dollar', size:178, c1:SILVER.c1, c2:SILVER.c2, c3:SILVER.c3, ink:SILVER.ink, top:'United States', headCap:'Washington', tailCap:'American Eagle', head:SVG.washington, tail:SVG.eagle },
+  { id:'half', name:'Half Dollar', denom:'50\u00A2', full:'Half Dollar', size:192, c1:'#f2f3f7', c2:'#c9cedb', c3:'#959bad', ink:'#232833', top:'United States', headCap:'Kennedy', tailCap:'Eagle & Shield', head:SVG.kennedy, tail:SVG.eagleShield },
+  { id:'dollar', name:'Dollar Coin', denom:'$1', full:'US Dollar', size:182, c1:'#f0d47a', c2:'#cfa53e', c3:'#8f6f1e', ink:'#3d2c05', top:'United States', headCap:'Sacagawea', tailCap:'Soaring Eagle', head:SVG.sacagawea, tail:SVG.soaringEagle },
+  { id:'loonie', name:'Loonie', denom:'$1', full:'Canada $1', size:182, c1:'#e3c078', c2:'#bb9448', c3:'#7d5f22', ink:'#38290a', top:'Canada', headCap:'The Monarch', tailCap:'Common Loon', head:SVG.monarchCrown, tail:SVG.loon },
+  { id:'toonie', name:'Toonie', denom:'$2', full:'Canada $2', size:188, c1:'#f2f3f7', c2:'#c3c7d1', c3:'#8f95a3', ink:'#33270a', top:'Canada', headCap:'The Monarch', tailCap:'Polar Bear', head:SVG.monarchDiadem, tail:SVG.polarBear, bi:{ c1:'#f0d47a', c2:'#cfa53e', c3:'#8f6f1e' } }
+];
+
+/* ================= state ================= */
+var currentView = 'pick';
+var coin = COINS[3]; /* Quarter preselected */
+var flipping = false;
+var rotX = 0; /* current coin rotation, degrees; 0 = heads up */
+var tally = { h: 0, t: 0 };
+var flipHistory = []; /* 'H' | 'T', newest last */
+
+/* ================= pick grid ================= */
+(function buildGrid(){
+  var grid = $('coinGrid');
+  COINS.forEach(function(c){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'tile' + (c.id === coin.id ? ' sel' : '');
+    b.setAttribute('role', 'option');
+    b.setAttribute('aria-label', c.name + ', ' + c.full);
+    var grad = 'radial-gradient(circle at 32% 28%,' + c.c1 + ',' + c.c2 + ' 58%,' + c.c3 + ')';
+    var inner = c.bi ? '<span class="bi" style="background:radial-gradient(circle at 35% 30%,' + c.bi.c1 + ',' + c.bi.c2 + ' 60%,' + c.bi.c3 + ')"></span>' : '';
+    b.innerHTML = '<span class="minicoin" style="background:' + grad + ';color:' + c.ink + '">' + inner + '<span class="md">' + c.denom + '</span></span>' +
+      '<span class="tname">' + c.name + '</span><span class="tden">' + c.full + '</span>';
+    b.addEventListener('click', function(){
+      coin = c;
+      document.querySelectorAll('.tile').forEach(function(x){ x.classList.remove('sel'); });
+      b.classList.add('sel');
+      tone(660, 0.08, 'triangle', 0.4, 990); buzz(12);
+      setupCoin(); showView('flip');
+    });
+    grid.appendChild(b);
+  });
+})();
+
+/* ================= coin faces ================= */
+function faceHTML(c, side){
+  var isHead = side === 'heads';
+  var grad = 'radial-gradient(circle at 32% 28%,' + c.c1 + ',' + c.c2 + ' 56%,' + c.c3 + ')';
+  var bi = '';
+  if(c.bi){
+    bi = '<span class="biInner" style="background:radial-gradient(circle at 35% 30%,' + c.bi.c1 + ',' + c.bi.c2 + ' 60%,' + c.bi.c3 + ')"></span>';
+  }
+  return '<div class="cface ' + (isHead ? 'front' : 'back') + '" style="background:' + grad + ';color:' + c.ink + '">' + bi +
+    '<span class="fTop">' + (isHead ? c.headCap : c.tailCap) + '</span>' +
+    (isHead ? c.head : c.tail) +
+    '<span class="fDen">' + c.denom + '</span>' +
+    '<span class="fSide">' + (isHead ? 'Heads' : 'Tails') + ' &middot; ' + c.top + '</span></div>';
+}
+var jumpBase = 1; /* display scale so the largest coins fit the stage */
+function setupCoin(){
+  var el = $('coin3d');
+  el.style.width = coin.size + 'px'; el.style.height = coin.size + 'px';
+  el.innerHTML = faceHTML(coin, 'heads') + faceHTML(coin, 'tails');
+  rotX = 0;
+  el.style.transform = 'rotateX(0deg)';
+  jumpBase = Math.min(1, 164 / coin.size);
+  $('coinJump').style.transform = 'translateY(0px) scale(' + jumpBase + ')';
+  var vis = coin.size * jumpBase;
+  var sh = $('coinShadow');
+  sh.style.width = (vis * 0.94) + 'px'; sh.style.marginLeft = (-vis * 0.47) + 'px';
+  $('flipTitle').textContent = coin.name;
+  $('resultWord').textContent = 'Ready?';
+  $('resultWord').className = '';
+  $('resultSub').innerHTML = coin.name + ' &middot; ' + coin.full + ' &mdash; shake or tap Flip';
+  $('flipBtn').textContent = 'Tap to Flip';
+}
+function renderTally(){
+  $('tHeads').textContent = tally.h;
+  $('tTails').textContent = tally.t;
+  var total = tally.h + tally.t;
+  $('flipCount').textContent = total ? total + (total === 1 ? ' flip' : ' flips') : '';
+  var dots = $('dotsRow'); dots.innerHTML = '';
+  flipHistory.slice(-12).forEach(function(r){
+    var d = document.createElement('span');
+    d.className = 'rdot' + (r === 'T' ? ' t' : '');
+    d.textContent = r;
+    dots.appendChild(d);
+  });
+}
+$('resetTally').addEventListener('click', function(){
+  tally = { h: 0, t: 0 }; flipHistory = []; renderTally(); buzz(8); tone(520, 0.06, 'triangle', 0.3);
+});
+
+/* ================= views ================= */
+function showView(name){
+  document.querySelectorAll('.view').forEach(function(v){ v.classList.remove('on'); });
+  $('view-' + name).classList.add('on');
+  currentView = name;
+  refreshSensorBtns();
+}
+$('changeBtn').addEventListener('click', function(){
+  if(flipping) return;
+  tone(520, 0.07, 'triangle', 0.35); buzz(10); showView('pick');
+});
+document.querySelectorAll('[data-quit]').forEach(function(b){
+  b.addEventListener('click', function(){
+    tone(440, 0.07, 'triangle', 0.3); buzz(10);
+    $('quitMsg').textContent = 'Head back to the Games launcher.';
+    $('quitOver').classList.add('show');
+  });
+});
+$('quitNo').addEventListener('click', function(){ $('quitOver').classList.remove('show'); buzz(8); });
+$('quitYes').addEventListener('click', function(){
+  buzz(14);
+  var left = false;
+  try{ if(window.history.length > 1){ window.history.back(); left = true; } }catch(e){}
+  setTimeout(function(){
+    $('quitMsg').textContent = left
+      ? 'Going back\u2026 if nothing happens, close this Space from your Charm to return to Games.'
+      : 'Close this Space from your Charm to return to the Games launcher.';
+  }, 60);
+});
+
+/* ================= the flip ================= */
+function flipCoin(){
+  if(flipping || currentView !== 'flip') return;
+  flipping = true;
+  audio(); buzz(18);
+  var btn = $('flipBtn');
+  btn.disabled = true; btn.textContent = 'Flipping\u2026';
+  $('resultWord').textContent = '\u2026'; $('resultWord').className = '';
+  $('resultSub').textContent = coin.name + ' is in the air';
+
+  var result = Math.random() < 0.5 ? 'H' : 'T';
+  var dur = 2000 + Math.random() * 2000; /* random 2-4 seconds */
+  var startRot = rotX;
+  var fullSpins = 4 + Math.floor(Math.random() * 4); /* 4-7 full turns */
+  var startFace = ((Math.round(startRot / 180) % 2) + 2) % 2; /* 0 heads, 1 tails */
+  var wantFace = result === 'T' ? 1 : 0;
+  var faceDelta = ((wantFace - startFace) + 2) % 2 * 180;
+  var targetRot = startRot + fullSpins * 360 + faceDelta;
+  var el = $('coin3d'), jump = $('coinJump'), sh = $('coinShadow');
+  var t0 = performance.now(), lastTickFace = Math.floor(startRot / 180), lastTickAt = 0;
+
+  noiseBurst(0.22, 0.35, 2400);
+  var frame = function(now){
+    var p = clamp((now - t0) / dur, 0, 1);
+    var ease = 1 - Math.pow(1 - p, 3); /* fast launch, long settle */
+    var r = startRot + (targetRot - startRot) * ease;
+    var wobble = Math.sin(p * Math.PI * 3) * 26 * (1 - p);
+    var arc = Math.sin(p * Math.PI);
+    el.style.transform = 'rotateX(' + r + 'deg) rotateY(' + wobble + 'deg)';
+    jump.style.transform = 'translateY(' + (-34 * arc) + 'px) scale(' + (jumpBase * (1 + 0.07 * arc)) + ')';
+    sh.style.transform = 'scale(' + (1 - 0.32 * arc) + ')';
+    sh.style.opacity = String(1 - 0.45 * arc);
+    var faceNow = Math.floor(r / 180);
+    if(faceNow !== lastTickFace && now - lastTickAt > 85){
+      lastTickFace = faceNow; lastTickAt = now;
+      clink(1900 + Math.random() * 700);
+    }
+    if(p < 1){ requestAnimationFrame(frame); return; }
+    /* ---- landed ---- */
+    rotX = targetRot % 360 === 0 && result === 'H' ? targetRot : targetRot; /* keep exact */
+    rotX = targetRot;
+    el.style.transform = 'rotateX(' + targetRot + 'deg) rotateY(0deg)';
+    jump.style.transform = 'translateY(0px) scale(' + jumpBase + ')';
+    sh.style.transform = 'scale(1)'; sh.style.opacity = '1';
+    flipping = false;
+    if(result === 'H') tally.h++; else tally.t++;
+    flipHistory.push(result); renderTally();
+    var heads = result === 'H';
+    $('resultWord').textContent = heads ? 'HEADS!' : 'TAILS!';
+    $('resultWord').className = heads ? 'heads' : 'tails';
+    $('resultSub').textContent = coin.name + ' landed ' + (heads ? 'heads' : 'tails') + ' — ' + (heads ? coin.headCap : coin.tailCap) + ' side up';
+    btn.disabled = false; btn.textContent = 'Flip Again';
+    noiseBurst(0.14, 0.5, 1500); clink(heads ? 2350 : 1950);
+    tone(heads ? 660 : 540, 0.14, 'triangle', 0.35, heads ? 990 : 760);
+    buzz([16, 40, 16]);
+  };
+  requestAnimationFrame(frame);
+}
+$('flipBtn').addEventListener('click', flipCoin);
+$('coinStage').addEventListener('click', flipCoin);
+addEventListener('keydown', function(e){
+  if(currentView === 'flip' && (e.key === ' ' || e.key === 'Enter')){ e.preventDefault(); flipCoin(); }
+});
+
+/* ================= sensors (Start Sensors tap-to-wake) ================= */
+var lastSensorAt = 0, sensorsStarted = false, lastShakeAt = 0, lastAcc = null;
+function sensorsFresh(){ return (Date.now() - lastSensorAt) < 2500; }
+function onOrient(e){
+  if(e.gamma === null && e.beta === null) return;
+  lastSensorAt = Date.now();
+}
+function onMotion(e){
+  var a = e.accelerationIncludingGravity; if(!a) return;
+  lastSensorAt = Date.now();
+  var acc = e.acceleration;
+  if(acc && acc.x !== null){
+    var mag = Math.abs(acc.x) + Math.abs(acc.y) + Math.abs(acc.z);
+    if(lastAcc !== null && Math.abs(mag - lastAcc) > 26 && Date.now() - lastShakeAt > 1000){
+      lastShakeAt = Date.now();
+      if(currentView === 'flip') flipCoin();
+    }
+    lastAcc = mag;
+  }
+}
+function startSensors(){
+  audio(); buzz(12);
+  var kick = function(){
+    sensorsStarted = true;
+    window.addEventListener('deviceorientation', onOrient, true);
+    window.addEventListener('devicemotion', onMotion, true);
+    lastSensorAt = Date.now();
+    refreshSensorBtns();
+  };
+  var reqs = [];
+  if(typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) reqs.push(DeviceOrientationEvent.requestPermission().catch(function(){ return 'denied'; }));
+  if(typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) reqs.push(DeviceMotionEvent.requestPermission().catch(function(){ return 'denied'; }));
+  if(reqs.length){ Promise.all(reqs).then(kick); } else kick();
+}
+var sensorBtns = [$('sensorBtnPick'), $('sensorBtnFlip')];
+sensorBtns.forEach(function(b){ b.addEventListener('click', startSensors); });
+function refreshSensorBtns(){
+  var show = !sensorsFresh();
+  sensorBtns.forEach(function(b){ b.classList.toggle('show', show); });
+}
+setInterval(refreshSensorBtns, 600);
+setupCoin(); renderTally(); refreshSensorBtns();
+</script>
+</body>
+</html>
